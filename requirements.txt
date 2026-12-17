@@ -1,0 +1,9 @@
+anthropic
+beautifulsoup4
+numpy
+pymupdf
+requests
+sentence-transformers
+mcp
+openai
+rank-bm25

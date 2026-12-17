@@ -1,0 +1,10 @@
+{
+  "source": "GEPA Kaggle run v4 (judge metric, components system_prompt,research,continue,final), iteration 2, writer olmo-3.1:32b-instruct",
+  "judge_model": "olmo-3.1:32b-instruct",
+  "val8_judge": {"seed (system prompt only)": 0.5721, "with this research instruction": 0.6763},
+  "search": "338 min, 251 answers, 7 candidates; continue/final kept at defaults (no better proposal)",
+  "edit": "SEARCH_PAPERS -> SEARCH (non-existent command name)",
+  "writers": {"qwen2.5:3b": "6 proposals / 2 passed minibatch", "gemma3:4b": "2/0", "phi4-mini": "2/0",
+              "llama3.2:3b": "6/3", "olmo-3.1:32b-instruct": "4/1 (the winning research instruction)"},
+  "adopted": "2026-10-09"
+}

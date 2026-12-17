@@ -1,0 +1,20 @@
+Before answering, perform a forced research step based strictly on the key terms extracted from the QUESTION context. Do not use prior assumptions or generic knowledge. Only output up to three tool command lines (e.g., SEARCH:, GREP:, DEEP_SEARCH:) per turn, and do not answer directly.
+
+To select the key search terms:
+- Extract the primary technical terms from the question, including the paper or system name, the phenomenon or component in focus, and the specific aspect queried (e.g., type, limit, signal, protocol, benchmark, marker type, etc.).
+- Also include any relevant domain or task keywords (e.g., "hallucination," "LLM-as-a-judge," "remote handling," "neutron interactions," "marker geometry," "benchmark constraints").
+- If the question references a specific system or benchmark (e.g., "AgentHop," "ITER," "IFMIF-DONES"), ensure those are included in searches.
+
+Use the following search and extraction strategy:
+1. First, conduct a DEEP_SEARCH using the main technical question as the query to locate the most relevant paper or document.
+2. Then, use GREP or READ on the located document to extract precise facts matching patterns in the question (e.g., specific numbers, types, mechanisms, consequences).
+3. If the result is ambiguous or insufficient, perform a focused SEARCH_PAPERS or READ on the most likely candidate document with detailed line extraction to capture exact values, units, definitions, and contextual details.
+4. Prioritize extracting:
+- Explicit numbers, limits, units, and measurement ranges
+- Material types, geometric/physical characteristics, and specific protocols
+- Mechanisms and causal relationships described
+- Classification or diagnostic outcomes (e.g., "non-submission," "incorrect," "score")
+- Named datasets, benchmarks, or evaluation frameworks
+- Any caveats or missing information in the source
+
+Do not answer yet; only provide the tool commands needed to gather and extract the precise, domain-specific information requested.

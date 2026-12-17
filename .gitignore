@@ -1,0 +1,86 @@
+# Python / IDE
+.venv/
+.venv-paper-atlas/
+__pycache__/
+*.pyc
+.idea/
+
+# Build outputs: rebuild with `python make_submission.py`
+# The scored v57 baseline (zip + extracted folder) is tracked; see the exceptions below.
+dist/*
+!dist/submission_lean_v57_consolidated.zip
+!dist/submission_lean_v57_consolidated/
+!dist/submission_lean_v57_consolidated/**
+
+# Large generated artifacts (model weights, databases) - rebuilt by the scripts, not source code
+submission/papers.db
+submission/*.db
+submission/*.ingesting
+submission/*.skip
+submission/embed_model/
+submission/rerank_model/
+submission/rl_search_policy.npz
+data/*.db
+data/*.db-*
+# Candidate sqlite indexes exceed GitHub's 100 MB file limit.
+# Manifests, provenance JSON, and source PDFs stay tracked.
+data/candidates/*.db
+data/candidates/*.db-*
+data/embed_model_before_reindex/
+data/rerank_model_before_reindex/
+data/*.ingesting
+data/*.skip
+data/paper_atlas/
+
+# Logs
+*.log
+results/*.log
+
+# Tracked so the working retrieval stack and local literature packets can be rebuilt.
+# Files over 100 MB are Git LFS pointers (.gitattributes).
+!submission/papers.db
+!submission/embed_model/
+!submission/embed_model/**
+!submission/rerank_model/
+!submission/rerank_model/**
+!data/paper_atlas/
+!data/paper_atlas/**
+dist/submission_lean_v57_consolidated/**/__pycache__/
+
+# restored 51.43 line: large artifacts (code stays tracked)
+submission_v51/papers.db
+submission_v51/embed_model/
+submission_v51/rerank_model/
+backups/
+
+# GitHub rejects individual files over 100 MB.
+data/archives/*.db
+results/remote_gpu_stage_20261011/
+results/remote_gpu_stage_20261011.zip
+results/qasa_full_pdfs.zip
+
+# Upstream clones kept locally; not part of this repository.
+data/benchmarks/fusionbench/FusionBench/
+data/benchmarks/nuclearqa/EXPERT2/
+
+# 30 Oct: full-environment push. Excluded because they are rebuildable duplicates or not portable:
+.venv-tools/
+# per-experiment package copies (same papers.db / model weights as submission/, rebuilt by make_* scripts)
+results/**/papers.db
+results/**/embed_model/
+results/**/rerank_model/
+results/search_sweep/pkg/
+data/candidates/**/*.db
+data/candidates/**/embed_model/
+data/candidates/**/rerank_model/
+# 4.2 GB of candidate-library PDFs (manifests stay tracked; re-download with the candidate scripts)
+data/candidates/v60_breadth/pdfs/
+# current candidates: source files tracked; papers.db (~300 MB) and model weights (= submission/) are not
+!dist/submission_v121_intents_candidate/
+!dist/submission_v124_prf_candidate/
+dist/submission_v12*_candidate/papers.db
+dist/submission_v12*_candidate/embed_model/
+dist/submission_v12*_candidate/rerank_model/
+dist/**/__pycache__/
+# failed clone attempts (empty .git only)
+external/

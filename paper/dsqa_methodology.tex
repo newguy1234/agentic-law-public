@@ -1,0 +1,293 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\begin{document}
+
+\title{Change What the Reader Can Read, Not How It Reads:\\
+Verified Figure Grounding, Verified Arithmetic and Noise-Aware Development\\
+for Offline Domain QA with a Frozen LLM}
+
+\author{\IEEEauthorblockN{Petru-Mihai Craciun}
+\IEEEauthorblockA{IEEE-CIS Technical Challenge on Domain-Specific QA with LLMs}}
+
+\maketitle
+
+\begin{abstract}
+A frozen OLMo-3.1-32B model must answer questions about the IFMIF-DONES fusion neutron source and about AI research
+papers, offline, within one hour and a 1\,GB package. Our system is a single-call retrieval-augmented pipeline (hybrid
+BM25/dense retrieval, cross-encoder reranking, a gated 3{,}006-paper domain library, an evidence-first prompt) with
+two verified, additive content layers: \emph{Verified Figure Grounding} (VFG), 394 image-checked descriptions of
+figures a text-only model cannot see, and \emph{Verified Arithmetic}, which restores exponents lost in PDF text and
+recomputes every written calculation step of an answer. The best build scores 69.52 on the live leaderboard
+(146/210). Our second contribution is methodological. Over 30 scored submissions we tested 13 interventions on the
+reader itself (prompt wording, a LoRA and a STaR reader adapter, four kinds of activation steering, context-aware
+decoding, a gated retry, LLM-as-reranker). None beat the base live, and none was distinguishable from noise on
+development data once we measured that noise: about one in eight answers whose context changes trivially flips its
+verdict, and a judge stress test shows near-identical answers flip in both directions. Each live score carries a
+95\% interval of $\pm$6.2--6.7 points; only the cumulative gain and the large losses are statistically clear. Every live gain came from
+changing what the model can read (lexical matching, figure content, exponents and checked arithmetic); every change
+that reshuffled most contexts lost.
+\end{abstract}
+
+\begin{IEEEkeywords}
+retrieval-augmented generation, scientific QA, figure understanding, fusion engineering, evaluation methodology
+\end{IEEEkeywords}
+
+\section{Introduction}
+The challenge asks for an \texttt{answer(question, corpus\_dir)} function around a frozen
+OLMo-3.1-32B-Instruct model~\cite{olmo3}. Questions come from two balanced domains: IFMIF-DONES, the DEMO-oriented
+accelerator-driven neutron source~\cite{dones_perf}, and AI research papers. A hidden binary LLM judge compares each
+answer with a concise reference; the live board scores 210 questions (50\% of the benchmark), one upload per day, and
+the final Phase 1 ranking is recomputed on the full benchmark. The corpus arrives at run time as PDFs; the package may
+contain data and small models, but no internet access, and must index and answer everything within one hour.
+
+Three properties shaped the work. (i) Much DONES information lives only in figures (dose-rate maps, flux spectra,
+radionuclide-evolution plots) and in numbers whose exponents PDF extraction drops (\texttt{1018 n/m2/s} for
+$10^{18}$\,n/m$^2$/s). (ii) The model is frozen and the judge is hidden, so the only levers are the context, the prompt
+and inference-time interventions. (iii) Development data cannot rank small changes: several local wins lost live. We
+contribute two verified content layers (Sections~\ref{sec:vfg}--\ref{sec:arith}), a measured account of why
+development and live disagree, with the rules we derived from it (Section~\ref{sec:noise}), and a negative-results
+table of reader-side interventions that we hope saves others the uploads (Table~\ref{tab:neg}).
+
+\section{Related Work}
+Hybrid lexical/dense retrieval fused by reciprocal rank (RRF)~\cite{rrf} and cross-encoder reranking~\cite{sbert}
+are standard RAG components~\cite{rag}; long contexts suffer from position effects~\cite{lostmiddle}, and
+prompt-lookup decoding~\cite{pld} speeds up context-heavy generation. Scientific figure QA (SPIQA~\cite{spiqa})
+usually needs multimodal models; with a frozen text-only reader we move figure content into text offline.
+Pseudo-relevance feedback (RM3)~\cite{rm3} expands queries. Inference-time reader interventions include
+self-taught reasoning targets (STaR)~\cite{star}, activation steering~\cite{actadd}, context-aware decoding
+(AdaCAD)~\cite{adacad}, universal self-consistency for answer selection~\cite{usc} and LLMs as passage
+rerankers~\cite{rankgpt}; we test each in this setting.
+
+\section{System}
+\subsection{Ingestion and retrieval}
+Each PDF is parsed with PyMuPDF~\cite{pymupdf} in eight worker processes into section-tagged paragraphs. Tables found
+by \texttt{find\_tables} become Markdown passages (pages without vector drawings are skipped, lossless on 556 local
+PDFs). Every figure also yields a model-free passage: caption, text printed inside the figure, citing sentences and,
+for vector line plots, values decoded from the drawing paths; pseudocode boxes are laid out one step per line. The
+model loads in a background thread while the corpus is indexed.
+
+A question is matched by MiniLM dense similarity~\cite{sbert} and BM25 ($k_1{=}1.5$, $b{=}0.75$), fused by RRF
+($k{=}60$). For BM25 the query is stripped of English stopwords and repeated tokens count once, which removed a
+bias toward long passages that match function words (+2.9 points live, v106$\to$v114; within one interval). The top 80 candidates are
+reranked by a MiniLM cross-encoder, widened by one neighbouring passage around the top five hits, de-duplicated
+sentence-wise, and the least relevant 30\% pruned; up to 9{,}000 tokens from at most 24 papers are packed in source
+order and the question is repeated after the evidence. A 3{,}006-paper open-access library (269{,}226 chunks, 50{,}843
+mined acronyms and aliases) on IFMIF/EVEDA/LIPAc, fusion materials, neutronics and accelerator physics contributes
+four passages only when a facility-vocabulary regex fires: on development sets it helped DONES questions and hurt
+AI-paper questions. The regex ignores a quoted paper title (``In the paper `Shielding Federated Learning' ...'').
+
+\emph{Gated section access.} Reference lists and acknowledgements are excluded from search, since they match many
+queries lexically and answer almost none. Two narrow question patterns re-admit them: a cited-work pattern (``the
+title of the paper by T.~Goorley \emph{et al.}'') and a funding pattern (grant, funded, acknowledg\ldots) each add
+at most four passages from those sections. All other questions keep the exact base context, so the change cannot
+drift; it fired on 3 of 190 development questions (v171, live 69.52, equal to the best).
+
+\subsection{Verified Figure Grounding (VFG)}\label{sec:vfg}
+For figures whose content is not recoverable from text we pre-write a \emph{verified figure note}: 60--200 words on
+axes, units, curves, extrema, crossings and the ordering of cases, written from the rendered figure and checked
+against the paper's text so it never contradicts the source; plot readings are marked approximate. A reader tool
+renders each paper into a digest (outline, captions, citing sentences, tables) plus figure crops; an assembler takes
+caption, page and title from the PDF and asserts that the caption occurs in the document text. At indexing time a note
+attaches to a document whose file name matches, whose title matches (fuzzy ratio $\ge 90$), or whose text contains the
+first 70 normalised characters of the note's caption, so renamed copies and plain-text versions still match. Notes
+become ordinary passages and compete in retrieval. The package holds 394 notes for 57 documents (mean 97 words),
+including seven open-access papers of the 2025 \emph{Nuclear Fusion} IFMIF-DONES special
+issue~\cite{dones_perf,dones_safety,dones_accel,dones_test,dones_irr,dones_bb,dones_log} and 13 text-only sources for
+which we located the PDF. VFG is \emph{additive by construction}: a note can only add passages to its own document;
+before every release all notes are matched against all 1{,}270 local PDFs (no false attachment). The first notes
+together with model-free figure passages raised the live score from 57.14 to 60.48.
+
+\subsection{Verified Arithmetic}\label{sec:arith}
+DONES questions often require a short calculation (decay constants, fluxes, beam power). Three parts, all standard
+library plus PyMuPDF: (1) \emph{exponent-preserving text}: a raised, smaller span after \texttt{10} or a unit is written
+as \texttt{\^{}x}, both in body text and inside figures (1{,}391 exponents restored on 21 DONES PDFs); a raised mass
+number before an element symbol stays an isotope ($^7$Li(p,n)$^7$Be); (2) for calculation questions (7--12\%), a prompt
+asking for SI units first and every step written as \emph{expression = result}; (3) a checker that recomputes every
+written step (division, powers, powers of ten, \LaTeX, unit conversions) and rewrites wrong results in the answer's own
+notation. Over 326 saved answers with arithmetic it makes every correct fix of a simpler checker and none of its wrong
+ones; on 20{,}000 random formulas it made no false change at 98\% recall. With an AI-only ``stop when answered''
+sentence this build (v135) raised the live score from 68.10 to the final 69.52 (3 questions: consistent with, not
+proof of, a gain).
+
+\subsection{Answer generation}
+One greedy call per question with an evidence-first system prompt (answer first; keep the source's names, values,
+units, conditions and mechanism; under 150 words; no unsupported claims), prompt-lookup decoding (draft length 10,
+lossless for greedy decoding), and a natural length limit of 800 tokens: a hard 160-token cap left 20--28\% of answers
+unfinished and cost 6.7 points live. The final build answers the 105 hidden questions in about 850\,s of 3{,}600\,s.
+
+\begin{table}[t]
+\caption{Selected live results (accuracy, \%, 210 questions; 95\% Wilson interval $\pm$6.2--6.7 points).}
+\label{tab:live}
+\centering
+\small
+\begin{tabular}{@{}lp{5.0cm}r@{}}
+\toprule
+Build & Change & Live \\
+\midrule
+v62 & hybrid RAG, named-paper matching & 57.14 \\
+v73 & + model-free figure passages, first VFG notes & 60.48 \\
+v91 & + hard 160-token answer cap & 53.81 \\
+v106 & cap removed, gated derivation sentence & 65.24 \\
+v114 & + BM25 query stopwords, token dedup & 68.10 \\
+v124 & + RM3 query expansion & 53.33 \\
+v135 & v114 + verified arithmetic, AI stop sentence & \textbf{69.52} \\
+v142 & v135 + domain-routed bge reranker & 62.86 \\
+v143--v156 & title-safe routing, pseudocode layout, lossless speed-ups & \textbf{69.52} \\
+v169 & v156 + longer figure passages (OCR, all mentions) & 60.00 \\
+v171 & v156 + gated access to reference lists, acknowledgements & \textbf{69.52} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\caption{Reader-side and context interventions on the v135/v156 base. Dev: correct of 145 AI (or 190 all)
+development questions, base in brackets; live: v156 = 69.52.}
+\label{tab:neg}
+\centering
+\small
+\begin{tabular}{@{}p{4.1cm}cc@{}}
+\toprule
+Intervention & Dev (base) & Live \\
+\midrule
+Answer-type notes (why/list/challenge) & +8/$-$1 & 65.24 \\
+Multi-part answers, AI questions & 145 (145) & 68.10 \\
+Display-only exponents & +3/$-$1 & 66.19 \\
+STaR reader adapter (LoRA) & 109 (109) & -- \\
+Activation steering, 175 right/wrong pairs & 109 (109) & 65.24 \\
+Hallucination steering (RAGTruth pairs) & 111 (109) & 65.24 \\
+Refusal + lying steering & 108 (109) & 60.95 \\
+Gated steering by a wrong-answer probe & 105 (109) & -- \\
+Title lock (named paper only) & 103 (109) & 65.24 \\
+AdaCAD context-aware decoding & 107 (109) & -- \\
+Universal self-consistency selection & 134 (144)/190 & -- \\
+Gated retry of ``not stated'' answers & 4 (5)/12 & -- \\
+OLMo as passage reranker (RRF) & 7/7 voted flips & -- \\
+Section retag of flat text (19 contexts) & 15 (14)/19 & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Why Development Did Not Predict Live}\label{sec:noise}
+Development data: the 25 public samples, 45 DONES questions from public and synthetic sources, and 120 AI questions
+from SPIQA~\cite{spiqa} and SciDQA papers, graded by the same frozen OLMo as a routed binary judge. Exact A/B tests
+import the package's own answer function and regenerate only answers whose prompt changed.
+
+\textbf{The judge.} A stress test with known verdicts built from the 145 AI references: the reference itself passes
+138/145, padded with background 142/145, a paraphrase 44/45; another question's reference fails 139/145 and a
+reversal of the key point 45/45, but a hedge (reference ``or'' a wrong alternative) fails only 10/145. Nine questions
+fail two or more controls and are dropped (``judge v2'', with a three-seed vote on disagreements). A blind strict
+re-grade of 145 AI answers of two builds by a stronger model agreed with the local judge on 104/145; each judge
+flipped 14--16 questions between the builds, splitting evenly, and the two agreed on only 6 of those flips.
+
+\textbf{The noise floor.} Sixteen prompts that changed trivially between two rebuilds of the same package flipped two
+verdicts (13 = 13 correct): about one changed context in eight flips by chance. A change touching $n$ contexts
+therefore produces about $0.12\,n$ flips with no real effect. The LLM-reranker changed 181 of 190 contexts and
+produced 19 flips, 7 confirmed gains and 7 confirmed losses: exactly noise, although an AI/DONES split chosen
+afterwards looked like $+3$.
+
+\textbf{Confidence of live scores.} A score on 210 questions has a 95\% Wilson interval of $\pm$6.2--6.7 points.
+Two builds share the questions, so an exact sign test on the $D$ questions they answer differently is the right
+comparison: a net difference needs 8 questions (3.8 points) at $D{=}10$, 12 at $D{=}30$ and 22 at $D{=}100$. With
+the measured noise ($0.12$ flips per changed context), a change touching 105 questions differs on about 13 by chance
+alone. Hence the single-step gains (+6 for v114, +3 for v135) are not evidence on their own; the cumulative v62$\to$v135
+gain (+26) is, for up to 150 differing answers, and so are the large losses (v124 $-31$, v169 $-20$). \textbf{Selection.}
+The best build is the maximum of many uploads on the same questions. Five builds one change away from it landed on
+exactly 137/210 (65.24); in simulation the best of ten independent builds with a true 137 reaches 147, so 146 is
+consistent with luck on top of 137, and only a score above the best is informative.
+
+\textbf{Drift.} Changes that rewrite most contexts lost live every time, even when they raised the share of reference
+facts present in the context: RM3 raised that coverage on four of five development sets yet kept only 81--86\% of
+passages and cost 11.9 points; a domain-routed reranker kept 47--50\% (v142, $-6.7$); longer figure passages displaced
+key table rows (v169, $-9.5$, e.g.\ the trap temperatures of a JAEA lithium-loop table).
+
+\textbf{Rules.} (1) Accept additive content after a collision check. (2) Report the expected noise flips next to every
+A/B and call a gain inside it ``no evidence''. (3) No subgroup chosen after seeing flips. (4) Read, per question, what
+a changed context pushed out before generating anything. (5) Treat a change that reshuffles most contexts as
+high-risk regardless of coverage.
+
+\section{What Fails, and Why}
+Of 190 development questions the final build answers 49 wrong. Measuring how much of the reference is present in the
+exact prompt context splits them into 28 answer-side failures (facts present), 18 retrieval failures (coverage $<0.5$)
+and 3 ungradeable. Retrieval failures: right paper, wrong passage 9; named paper not retrieved 5; answer only in the
+authors' rebuttal (not in the paper) 3; citation lookup 1 (the reference list was excluded; fixed by gated section
+access). Answer-side AI failures: says the paper is silent although it is not 6, incomplete list 3, wrong reason 4,
+generic 2. Answer-side DONES: number or unit misread 3, unsupported specifics 3, missing method term 2, questionable
+synthetic reference 3. Reading the last group against the corpus shows references that cannot be matched: one says a
+budget ``is not specified'' while a corpus paper states about 700 million euros (the answer), another gives two
+different grant numbers for one project (an answer giving one of them passed one vote and failed the next), so a
+``fix'' on such a question is noise; with the rebuttal-only and missing-figure cases, at least 7 of the 49 failures are unreachable. ``Not stated'' answers are wrong 8 times in
+15, but retrying them fixed none reliably: most of those references come from author rebuttals. Over 1{,}197 graded
+answers, containing every number of the reference predicts correctness (AI 0.92 vs 0.69, DONES 0.82 vs 0.70), while
+for the same question across builds length, hedging and list formatting do not separate right from wrong; only content
+does. \textbf{Evidence depth.} Locating, for the 131 questions whose evidence is in the context, the passage that
+holds most reference-only words: AI answers are right 85\% of the time (46/54) when it sits in the first third of the
+context and 68\% (21/31) in the middle third (Fisher $p{=}0.10$); DONES shows no trend (73\% vs 69\%). The signal is
+weak and confounded with source order (later sections hold harder material), and its obvious remedy, reordering
+passages by relevance, lost 5 SciDQA questions (v154). Florence-2 OCR of 797 raster figures found no reference word that appears only inside an image, so image
+reading could not help these sets.
+
+\section{Limitations}
+Figure notes help only when their documents are in the hidden corpus. The DONES development set is partly synthetic;
+the judge is the same model as the reader and blind to hedging. Our noise estimate rests on 16 prompts and two
+judge comparisons; it is an order of magnitude, not a precise rate. Live evidence covers half of the benchmark.
+
+\section{Conclusion}
+With a frozen text-only reader, every live gain came from changing \emph{what the model can read}: cleaner lexical
+matching, verified figure content, restored exponents and checked arithmetic. Thirteen interventions on \emph{how it
+reads}, from adapters and steering to decoding and reranking with the reader itself, were indistinguishable from
+noise on development data and none beat the base live. The last change to match the best live score was again a
+content change, gated so that it touches only the few questions it can help. Measuring the noise floor and the context drift of each change
+before uploading would have saved most of our uploads.
+
+\section*{Data and Code}
+Code, figure notes and evaluation tools: \url{https://github.com/newguy1234/agentic-law}. External data are
+open-access papers, cited in the bundled library metadata; the figure notes describe figures of those papers.
+
+\begin{thebibliography}{99}
+\bibitem{olmo3} Team OLMo, ``OLMo 3,'' Allen Institute for AI, 2025.
+\bibitem{dones_perf} A.~Ibarra \emph{et al.}, ``DONES performance, experimental capabilities and perspectives,''
+\emph{Nucl. Fusion}, vol.~65, 122006, 2025.
+\bibitem{dones_safety} C.~Torregrosa-Mart\'in \emph{et al.}, ``Safety engineering approach and licensing strategy of
+IFMIF-DONES,'' \emph{Nucl. Fusion}, vol.~65, 122009, 2025.
+\bibitem{dones_accel} I.~Podadera \emph{et al.}, ``Overview and current status of the IFMIF-DONES accelerator
+systems,'' \emph{Nucl. Fusion}, vol.~65, 122011, 2025.
+\bibitem{dones_test} S.~Becerril \emph{et al.}, ``Update on the status of the IFMIF-DONES test systems,''
+\emph{Nucl. Fusion}, vol.~65, 122010, 2025.
+\bibitem{dones_irr} F.~Arbeiter \emph{et al.}, ``The IFMIF-DONES irradiation modules,'' \emph{Nucl. Fusion}, vol.~65,
+125001, 2025.
+\bibitem{dones_bb} D.~Rapisarda \emph{et al.}, ``Breeding blanket mock-up testing in IFMIF-DONES,''
+\emph{Nucl. Fusion}, vol.~65, 116002, 2025.
+\bibitem{dones_log} F.~Arranz \emph{et al.}, ``Logistics and maintenance: current status in the IFMIF DONES project,''
+\emph{Nucl. Fusion}, vol.~65, 122012, 2025.
+\bibitem{rrf} G.~V.~Cormack, C.~L.~A.~Clarke, and S.~B\"uttcher, ``Reciprocal rank fusion outperforms Condorcet and
+individual rank learning methods,'' in \emph{Proc. SIGIR}, 2009.
+\bibitem{sbert} N.~Reimers and I.~Gurevych, ``Sentence-BERT: Sentence embeddings using Siamese BERT-networks,'' in
+\emph{Proc. EMNLP}, 2019.
+\bibitem{rag} P.~Lewis \emph{et al.}, ``Retrieval-augmented generation for knowledge-intensive NLP tasks,'' in
+\emph{Proc. NeurIPS}, 2020.
+\bibitem{lostmiddle} N.~F.~Liu \emph{et al.}, ``Lost in the middle: How language models use long contexts,''
+\emph{TACL}, vol.~12, 2024.
+\bibitem{pld} A.~Saxena, ``Prompt lookup decoding,'' 2023. [Online]. Available:
+\url{https://github.com/apoorvumang/prompt-lookup-decoding}
+\bibitem{spiqa} S.~Pramanick, R.~Chellappa, and S.~Venugopalan, ``SPIQA: A dataset for multimodal question answering
+on scientific papers,'' in \emph{Proc. NeurIPS Datasets and Benchmarks}, 2024.
+\bibitem{rm3} N.~Abdul-Jaleel \emph{et al.}, ``UMass at TREC 2004: Novelty and HARD,'' in \emph{Proc. TREC}, 2004.
+\bibitem{star} E.~Zelikman, Y.~Wu, J.~Mu, and N.~D.~Goodman, ``STaR: Bootstrapping reasoning with reasoning,'' in
+\emph{Proc. NeurIPS}, 2022.
+\bibitem{actadd} A.~M.~Turner \emph{et al.}, ``Steering language models with activation engineering,''
+arXiv:2308.10248, 2023.
+\bibitem{adacad} H.~Wang \emph{et al.}, ``AdaCAD: Adaptively decoding to balance conflicts between contextual and
+parametric knowledge,'' in \emph{Proc. NAACL}, 2025.
+\bibitem{usc} X.~Chen \emph{et al.}, ``Universal self-consistency for large language model generation,''
+arXiv:2311.17311, 2023.
+\bibitem{rankgpt} W.~Sun \emph{et al.}, ``Is ChatGPT good at search? Investigating large language models as
+re-ranking agents,'' in \emph{Proc. EMNLP}, 2023.
+\bibitem{pymupdf} Artifex, ``PyMuPDF,'' 2025. [Online]. Available: \url{https://pymupdf.readthedocs.io}
+\end{thebibliography}
+
+\end{document}

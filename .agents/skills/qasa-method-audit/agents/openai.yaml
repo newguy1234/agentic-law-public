@@ -1,0 +1,4 @@
+interface:
+  display_name: "QASA Method Audit"
+  short_description: "Compare this RAG codebase with local literature evidence"
+  default_prompt: "Audit the current QASA RAG approach against the saved literature, identify conflicting evidence and trade-offs, and propose one testable improvement."

@@ -1,0 +1,337 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{url}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.16}
+\usepackage[hidelinks]{hyperref}
+
+\begin{document}
+
+\title{When Published RAG Fixes Do Not Transfer:\\
+A Controlled Intervention Study on a Frozen LLM\\
+for Offline Scientific Question Answering}
+
+\author{\IEEEauthorblockN{Petru-Mihai Craciun}
+\IEEEauthorblockA{IEEE-CIS Technical Challenge on Domain-Specific QA with LLMs}}
+
+\maketitle
+
+\begin{abstract}
+Most improvements proposed for retrieval-augmented generation (RAG) are evaluated on the benchmark that motivated
+them. We report what happened when such methods were applied, one at a time, to a mature system under hard constraints:
+a frozen Olmo-3.1-32B reader, no internet, one GPU, one hour, and a hidden binary judge reachable by one upload per day.
+The test domains are the IFMIF-DONES fusion neutron source and AI research papers. From a reading of 46 wrong answers
+on 190 development questions we find that 25 failures (54\%) had the evidence in the context, 6 (13\%) were retrieval
+misses and 3 (7\%) had a missing source, so we prioritised methods from the literature on context use: evidence
+recitation, verification, selection among samples, retry on abstention, longer contexts, a domain-routed reranker and
+better PDF text. Each change was tested as an exact A/B against the best live build (69.52\%).
+None of them produced a gain distinguishable from noise, and several lost clearly; the only intervention with both a
+significant local gain (16 gains, 5 losses, sign test $p=0.027$) and a live gain was a routed one-sentence prompt change
+combined with an arithmetic instruction. We also measure the noise itself: a display-only edit of 84 words across 13
+contexts changed 12 of 25 answers and flipped verdicts for reasons unrelated to the edit. We conclude that, for a frozen
+reader near its plateau, single-question flips are mostly perturbation noise, that an oracle over only three of our own
+builds would gain just 5\% locally, and that a change must be small, gated and judged live. All negative results are
+reported.
+\end{abstract}
+
+\begin{IEEEkeywords}
+retrieval-augmented generation, scientific question answering, negative results, evaluation methodology, fusion
+engineering
+\end{IEEEkeywords}
+
+\section{Introduction}
+The IEEE-CIS Technical Challenge on Domain-Specific QA asks for an \texttt{answer(question, corpus\_dir, model\_id)}
+function around a frozen Olmo-3.1-32B-Instruct model~\cite{olmo3}. Questions concern IFMIF-DONES~\cite{dones_accel} and
+AI research papers. A package may contain data and auxiliary models, but runs offline on one H100, within one hour and
+1\,GB of storage. A hidden LLM judge grades each answer as right or wrong, and the leaderboard reports domain-balanced
+accuracy over half of the 100 benchmark questions.
+
+Earlier work on this system~\cite{prior} established two lessons: changing what the model can read works better than
+changing how it is told to answer, and a local judge predicts the leaderboard poorly when a change rewrites most
+contexts. This paper starts where that report stopped. After build v135 reached 69.52\%, we set a target of +3 points and
+went to the literature for methods aimed at the failures we actually observed. The contributions are:
+\begin{itemize}
+\item A failure analysis of 46 wrong answers by cause, with an inferred point value per question for the hidden split
+(Section~\ref{sec:setting}).
+\item Controlled tests of published methods on a mature system, with drift measurements and paired statistics
+(Section~\ref{sec:results}), including methods that failed.
+\item An upper bound on what answer selection could achieve here, and a direct measurement of perturbation noise.
+\end{itemize}
+Our goal of +3 points was not reached as of this writing, and we say so; the value of the study is in knowing which
+well-motivated changes do not transfer and why this is hard to see from local scores.
+
+\section{Related Work}
+\textbf{Using retrieved context.} Liu et al.~\cite{lostmiddle} show that readers favour the start and end of long
+contexts, which motivates placing key material last. Jin et al.~\cite{longcontext} study long-context readers in RAG.
+Zhou et al.~\cite{faithful} improve faithfulness to the context through opinion-based and counterfactual prompts, and
+Thread of Thought~\cite{thot} and System~2 Attention~\cite{s2a} ask the model to walk through or rewrite a chaotic context
+first. Yoran et al.~\cite{robust} address robustness to irrelevant context.
+
+\textbf{Evidence first, then answer.} Recitation-augmented models~\cite{recite} recite relevant text before answering.
+Chain-of-Note~\cite{chainofnote} writes notes on retrieved documents, including their insufficiency.
+
+\textbf{Checking and correcting.} Chain-of-Verification~\cite{cove} plans and answers verification questions. CoV-RAG~\cite{covrag}
+adds a verification module to RAG. Corrective RAG~\cite{crag} and Self-RAG~\cite{selfrag} assess retrieval quality and act on
+it, the latter with a trained model, which a frozen reader rules out. RAGChecker~\cite{ragchecker} diagnoses RAG errors at claim
+level.
+
+\textbf{Selection and abstention.} Self-consistency~\cite{selfconsistency} takes a majority over sampled reasoning paths, and
+Universal Self-Consistency (USC)~\cite{usc} lets the model pick the most consistent response. Joren et al.~\cite{sufficient}
+find that models answer even without sufficient context and study when to abstain, which is the opposite of one of the
+failure patterns we saw.
+
+\textbf{Benchmarks and retrieval components.} We evaluate on SciDQA~\cite{scidqa} and SPIQA~\cite{spiqa}, with QASA~\cite{qasa}
+used earlier. Retrieval uses reciprocal rank fusion~\cite{rrf}, sentence transformers~\cite{sbert} and PyMuPDF~\cite{pymupdf}
+within the RAG pattern~\cite{rag}. Pseudo-relevance feedback (RM3)~\cite{rm3} was the most damaging change in our earlier
+report~\cite{prior}.
+
+\section{Setting}
+\label{sec:setting}
+\subsection{Base system}
+Build v135 uses one greedy generation per question over a context of up to 9{,}000 tokens: hybrid BM25 and dense retrieval
+with RRF ($k=60$), a MiniLM cross-encoder reranking 80 candidates, neighbour expansion, and pruning of the least relevant
+30\% of passages. It holds a 3{,}006-paper bundled library used only when a facility-vocabulary regular expression fires, and 394 verified figure notes~\cite{prior}. Prompt-lookup decoding~\cite{pld} speeds up generation. Compared with its predecessor v114, v135 adds (i) a calculation
+instruction and a deterministic check of arithmetic in the answer, for calculation questions only, and (ii) one sentence, ``Stop as soon as the question is answered: no background it did not ask for, no restating of the context, no closing summary'', for questions outside the facility regular expression only. Retrieval is unchanged.
+
+\subsection{What a point is worth}
+All live scores are multiples of $1/210$. With equal domain weights this fits 15 DONES and 35 AI questions, so that one
+DONES question is worth $7/210\approx 3.33$ points and one AI question $3/210\approx 1.43$. This split is our
+inference, not a published fact. Score 69.52 then equals $146/210$, most plausibly 11 of 15 DONES and 23 of 35 AI.
+A gain of 3 points thus needs one more DONES question or three more AI questions. Treating questions as independent, the standard error of this score over a fresh draw of 50 questions is about 7 points, and our target is smaller than that. Live differences compare the same questions, so they are less noisy than this figure suggests.
+
+\subsection{Evaluation}
+\label{sec:eval}
+Each local A/B imports the package's own answer function, replaces only generation by a local server and caches answers by
+a hash of the prompt, so unchanged prompts give unchanged answers. Grading uses a local binary judge with a key-point rubric
+for AI questions; it agreed with a stricter grading by a stronger model (Claude) on 45 of 50 checked verdicts. We use 190 questions: 25 public
+samples (10 DONES, 15 AI), 45 synthetic DONES questions (some of doubtful quality), 60 from SciDQA~\cite{scidqa} and 60 from SPIQA~\cite{spiqa}. Context
+\emph{drift} is the share of baseline passages kept by a changed context~\cite{prior}. We report gains and losses per
+change and a two-sided sign test on discordant verdicts. Tests were not corrected for multiple comparisons and the sets
+were reused, so even small $p$ values are indicative only.
+
+\subsection{Failure analysis}
+We read all 46 wrong answers of v135 and checked each against its context, the named paper, the corpus and the library
+(Table~\ref{tab:fail}). Classes are a judgement call on a small sample. Most failures have the evidence in the context,
+and a further fifth have references that a reader of the paper could not derive, such as author replies in SciDQA. Answers with an early statement that the source is silent scored 0.53 against 0.79 for the others on AI questions, though this concerned only 17 answers. The share of named-paper passages in the context did not separate right from wrong answers.
+
+\begin{table}[t]
+\caption{Causes of the 46 wrong answers of v135 on 190 development questions.}
+\label{tab:fail}
+\centering
+\begin{tabular}{@{}lr@{}}
+\toprule
+Cause & Answers \\
+\midrule
+Evidence in context, answer wrong & 25 \\
+Reference not derivable from the paper & 9 \\
+In the corpus, not retrieved & 6 \\
+Source paper missing locally & 3 \\
+Dubious reference or near-miss & 3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Interventions}
+Each intervention was built on v135 and differs in one respect. The literature motivated each one, but our versions are
+adaptations under our constraints and do not reproduce the cited systems.
+
+\textbf{Authors' own reason (v136).} One further AI-only sentence asking for the authors' own reason, no false ``not
+stated'' and reported values rather than estimates, in the spirit of context-faithful prompting~\cite{faithful}.
+
+\textbf{Longer AI contexts.} Pruning 15\% rather than 30\% on AI questions, testing whether pruned sentences held the
+missing evidence~\cite{longcontext}.
+
+\textbf{Answer selection.} USC~\cite{usc} among answers from v135, its long-context variant and v114, with a per-question fixed rotation of the order, without context (U0) and with it (U1). We also compute the majority verdict and the oracle.
+
+\textbf{Retry on abstention.} A regular expression on the first 200 characters detects answers saying that the source
+is silent; only these get a second call, either with an instruction to re-read (R1)~\cite{thot} or by quoting two to four
+sentences and answering with them placed last (R2)~\cite{recite,chainofnote,lostmiddle}.
+
+\textbf{Exponents in text.} PyMuPDF flattens superscripts (``$10^{18}$'' becomes ``1018''), which could mislead a reader on
+magnitudes. In \emph{index} mode the corrected text is used throughout parsing, so retrieval sees it too. In
+\emph{display} mode retrieval stays unchanged, and a word in the final context is rewritten only if it occurs between the same
+two neighbouring words as on the PDF page where it carries an exponent. Bare raised numbers (possible footnote marks) and
+$^0$, $^1$ indices are excluded.
+
+\textbf{DONES reranker (v137).} BAAI/bge-reranker-base~\cite{cpack} replaces the MiniLM cross-encoder for questions matching the facility expression only. An earlier global switch had raised DONES and lowered AI results, so routing should keep the gain only.
+
+\textbf{Second pass for facility questions.} With about 10\,s per answer and a best recorded run of 2{,}498\,s of 3{,}600\,s, an extra generation for all questions does not fit safely, but about 30 facility questions do. We test quote then answer (Q)~\cite{recite,chainofnote,lostmiddle} and draft then verify and rewrite (V)~\cite{cove,covrag}, for facility questions only. AI answers stay byte-identical.
+
+\section{Results}
+\label{sec:results}
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=\columnwidth,height=4.4cm,ymin=50,ymax=72,ylabel={Live score (\%)},
+  symbolic x coords={v62,v66,v73,v84,v91,v101,v106,v108,v114,v124,v121,v129,v135},xtick=data,
+  x tick label style={rotate=60,anchor=east,font=\scriptsize},y tick label style={font=\scriptsize},
+  ylabel style={font=\scriptsize},grid=major,grid style={gray!25}]
+\addplot[mark=*,mark size=1.3pt,thick] coordinates {(v62,57.14)(v66,55.40)(v73,60.48)(v84,60.48)(v91,53.81)(v101,58.57)
+(v106,65.24)(v108,61.90)(v114,68.10)(v124,53.33)(v121,65.24)(v129,66.19)(v135,69.52)};
+\end{axis}
+\end{tikzpicture}
+\caption{Live scores of selected uploads in upload order. v91 (hard answer cap) and v124 (pseudo-relevance feedback) are the two large drops~\cite{prior}.}
+\label{fig:live}
+\end{figure}
+
+\textbf{Live.} Figure~\ref{fig:live} shows the live history. The step from v114 to v135 is $+3/210$, consistent with one more
+AI question. Locally the same step gave 133 to 144 of 190 (16 gains, 5 losses, $p=0.027$). The direction agreed, but the size did not: 5.8 local points against 1.42 live.
+
+\begin{table*}[t]
+\caption{Controlled interventions against v135 (144 of 190 local answers correct). Gains and losses are paired verdict changes.
+Sc = SciDQA (60); ``all'' = the four sets; ``fac.'' = the questions matching the facility expression.}
+\label{tab:interventions}
+\centering
+\begin{tabular}{@{}llrrrrl@{}}
+\toprule
+Intervention & Sets & Correct & Gains & Losses & Sign $p$ & Decision \\
+\midrule
+Authors' own reason (v136) & Sc & 33/60 (v135 41) & -- & -- & -- & rejected \\
+Longer AI contexts (15\% pruning) & all & 134/190 & 8 & 18 & 0.076 & rejected \\
+USC selection, no context (U0) & all & 138/190 & -- & -- & -- & rejected \\
+USC selection, with context (U1) & all & 134/190 & -- & -- & -- & rejected \\
+Retry on abstention R1 (gate fired on 9) & all & 4/9 (v135 5) & -- & -- & -- & rejected \\
+Retry on abstention R2 (gate fired on 9) & all & 6/9 (v135 5) & -- & -- & -- & rejected \\
+Exponents in index & all & 143/190 & 7 & 8 & 1.000 & rejected \\
+Exponents shown only, not indexed (v138) & all & 146/190 & 3 & 1 & 0.625 & lost live \\
+DONES reranker (v137) & samples & 15/25 (v135 15) & -- & -- & -- & not finished \\
+Quote then answer, facility only & fac. & 30/41 (v135 34) & 3 & 7 & 0.344 & rejected \\
+Draft then verify, facility only & fac. & 34/41 (v135 34) & 3 & 3 & 1.000 & rejected \\
+Verify with full rewrite & fac. & 33/41 (v135 34) & 2 & 3 & 1.000 & rejected \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\textbf{Interventions.} Table~\ref{tab:interventions} gives all results. The v136 sentence, written directly from the failure
+patterns, lost 8 of 60 on SciDQA. Longer contexts lost 8 of 60 on SciDQA as well, and the extra text changed almost every AI answer. USC did worse than a single v135 answer. The majority of verdicts over three builds would give 139, and the oracle 154, so that a perfect selector among three of our builds would add only 10 of 190 (5\%). We conclude that selection is not worth two more generations here. Retry on abstention fired on only 9 of 190 answers, of which 5 were right already; these are not the false abstentions we expected, and one retry turned an abstention into an invented mechanism.
+
+\textbf{Exponents.} In index mode the score stayed level (143 vs 144), but the drift was large. Samples changed 23 of 25 contexts with mean overlap 0.72 and SPIQA 55 of 60 with mean overlap 0.86 (minimum 0.11). This is the drift range that preceded our largest live loss~\cite{prior}, so the +3 on samples is no reason to upload it. In display mode no passage changed: SciDQA contexts were untouched, and answers changed on 12 of 25 samples, 14 of 45 DONES dev and 10 of 60 SPIQA questions. The total was 146 of 190 (3 gains, 1 loss, $p=0.625$), with no difference on the AI development sets. None of the flipped answers turned on an exponent, so we regard this as no loss, not as a gain, and uploaded it as a low-risk live probe. Live, the build with display-mode exponents scored 66.19 against 69.52 for the same build without them, a difference of 7/210 that equals one DONES question under the inferred split. A change that altered no passage, was correct in every rewrite we inspected and was ahead locally thus still lost a question, which agrees with the noise estimate below.
+
+\textbf{DONES reranker.} The routed reranker left the samples at 15 of 25 but kept only 47--50\% of passages on the contexts it changed (Table~\ref{tab:drift}). It also enlarges the package. We stopped its DONES development run before a score, so we report no DONES result, and did not upload it.
+
+\textbf{Second pass.} On the 41 facility questions (34 correct with one generation), quote then answer scored 30, draft then verify 34, and a variant of the latter that asks for a full rewrite 33. The two verify variants flipped different questions, which indicates rewrite noise. A build with quote then answer was uploaded before this test finished and was listed at 62.86, 6.66 points below v135; its run was marked failed, so we treat that figure with caution.
+
+\begin{table}[t]
+\caption{Context drift of two retrieval changes. Overlap is the mean share of baseline passages kept, over changed contexts where noted.}
+\label{tab:drift}
+\centering
+\begin{tabular}{@{}llrr@{}}
+\toprule
+Change & Set & Changed & Overlap (min) \\
+\midrule
+Exponents in index & Samples & 23/25 & 0.72 (0.42) \\
+ & DONES dev & 25/45 & 0.92 (0.58) \\
+ & SciDQA & 2/60 & 0.997 \\
+ & SPIQA & 55/60 & 0.86 (0.11) \\
+DONES reranker$^{\dagger}$ & Samples & 10/25 & 0.47 (0.18) \\
+ & DONES dev & 31/45 & 0.50 (0.06) \\
+\bottomrule
+\multicolumn{4}{@{}l@{}}{\footnotesize $^{\dagger}$Overlap over changed contexts only.}
+\end{tabular}
+\end{table}
+
+\section{Discussion}
+\textbf{Why published methods did not transfer.} Three factors seem likely, though we did not isolate them. First, the
+cited methods were mostly evaluated on bases without an already tuned evidence-first prompt, so part of what they offer is
+already here. Second, each extra step gives the reader a new chance to go wrong: when quoting or revising, it may lose
+a key phrase that the judge needs. Third, the cited evaluations used other readers and datasets, and we did not tune each method; a tuned version might do better.
+
+\textbf{Noise.} The display-mode experiment is effectively a noise probe, since it changes a few tokens and no passages. Even so, an edit of 84 words in 13 sample contexts changed 12 answers and flipped two verdicts, neither because of an exponent. On the DONES development set it gained one question and lost another.
+This matches our earlier estimate of a noise floor of about $\pm 4$ of 45 for slightly perturbed contexts~\cite{prior}. It follows that a two-question gain on samples, the size of change we hoped for, cannot be told from noise on a set of that size.
+
+\textbf{The local bound.} With 25 failures having their evidence in the context, it is tempting to assume a large gain is
+available by better reading. Yet an oracle over three builds recovers only 10 of the 46 failures. The remaining failures appear stable under the perturbations we applied, which points toward a limit of the reader rather than of the
+prompt, although our perturbations are not exhaustive.
+
+\textbf{Stability across builds.} To test this reading we pooled every stored answer of the 16 builds that were scored on all 190 questions (5,913 distinct answers) and computed, for each question, the share of its answers judged correct. In 114 questions this share is at least 0.8, in 33 it is at most 0.25 (11 were never answered correctly), and 43 lie between. The mean build scores 136.5 and a perfect majority vote over builds would score 135 to 139, whereas v135 scores 144; v135 is thus a favourable draw, with 16 of its correct answers correct in at most half of the answers. Of its 46 failures, 30 belong to the low group. We also simulated consensus selection without a selector, in the spirit of minimum Bayes risk decoding~\cite{mbr}: the answer with the highest summed token F1 to the others was taken from random pools of 3, 5 and 7 builds (60 pools each). It scored 140.9, 141.8 and 141.8 on average, against 143.2, 144.1 and 145.2 for the best single member of each pool. Rearranging or combining answers therefore cannot pass the best single build here. The low group is not chiefly a retrieval problem: the numbers of the reference occur in the context for 0.86 of these questions (0.95 in the high group). Their references are long, 144 words on average against 101 in the middle group and 75 in the high group, which suggests that multi-part gold answers are not covered by an answer of about 150 words; the group also contains synthetic questions with vague or unanswerable references.
+
+\textbf{What the leaderboard can resolve.} Under the inferred split, live scores are multiples of 1/210. Our best build has 146, the leader 160, and ranks 4 to 11 lie within 4. The lead thus equals two DONES questions. With about 50 questions, the binomial standard error of one score~\cite{errorbars} is close to 7 points, as large as the distance to first place; small benchmarks are known to vary in this way~\cite{variance}, and single outputs per question hide further variability~\cite{nondet}. Repeated uploads chosen on such differences fit the public questions~\cite{ladder}. A later build with a routing correction that changed two local answers scored exactly as v135 live, and a routed reranker built separately scored 62.86.
+
+\textbf{Recommendations.} For a similar setting: (1) read failures before picking methods, and report the classes; (2) keep
+AI and domain changes gated, so that one domain's gain does not hide the other's loss, as with the prompt sentence that helped AI but not DONES; (3) measure drift before scoring; (4) probe noise with a display-only edit; (5) reserve uploads for changes that are additive or
+gated and that have no local loss pattern; (6) keep every answer of every build, and sort questions by how often they are answered correctly before choosing what to change, since only the questions that fail in nearly all builds offer a gain that is not a redraw.
+
+\section{Limitations}
+The hidden split and the per-question live results are not known; the point values are inferred. The local judge is an LLM and one
+of the sets contains synthetic and doubtful questions. The failure classes rest on one reader's judgement. The sets were used repeatedly for selection, so local results are optimistic, and no $p$ value is corrected for multiple comparisons. Each method was tested in one adapted form only, so a negative result here does not refute the cited work. The stability analysis pools builds that differ in prompt, context and checks, not repeated samples of one build, and its consensus rule uses token overlap only. The standard error assumes independent questions and the inferred split.
+
+\section{Conclusion}
+We applied published RAG improvements, chosen from a failure analysis, to a frozen reader near its plateau. None gave a
+gain distinguishable from noise. The only change confirmed both locally and live remains a small, routed one. For this class of system the practical lever is disciplined measurement: exact A/B tests, drift control, noise probes and honest accounting of negatives.
+
+\section*{Data and Code}
+Code, per-question results and the change ledger: \url{https://github.com/newguy1234/agentic-law}. External data are public datasets and open-access papers.
+
+\section*{Acknowledgment}
+Experiment code, analysis and drafting of this paper were assisted by Claude Code, an AI coding assistant from Anthropic. The author is responsible for the content.
+
+\begin{thebibliography}{99}
+\bibitem{prior} P.-M.~Craciun, ``Verified figure grounding and drift-controlled additive development for offline
+domain-specific question answering with a frozen LLM,'' challenge methodology report, 2026.
+\bibitem{olmo3} Team Olmo, ``Olmo 3,'' arXiv:2512.13961, 2025.
+\bibitem{dones_accel} I.~Podadera \emph{et al.}, ``Overview and current status of the IFMIF-DONES accelerator systems,''
+\emph{Nucl. Fusion}, vol.~65, no.~12, 2025, doi: 10.1088/1741-4326/ade267.
+\bibitem{lostmiddle} N.~F.~Liu, K.~Lin, J.~Hewitt, A.~Paranjape, M.~Bevilacqua, F.~Petroni, and P.~Liang, ``Lost in the
+middle: How language models use long contexts,'' \emph{Trans. Assoc. Comput. Linguist.}, vol.~12, pp.~157--173, 2024,
+doi: 10.1162/tacl\_a\_00638.
+\bibitem{longcontext} B.~Jin, J.~Yoon, J.~Han, and S.~O.~Arik, ``Long-context LLMs meet RAG: Overcoming challenges for long
+inputs in RAG,'' arXiv:2410.05983, 2024.
+\bibitem{faithful} W.~Zhou, S.~Zhang, H.~Poon, and M.~Chen, ``Context-faithful prompting for large language models,'' in
+\emph{Findings of EMNLP}, 2023.
+\bibitem{thot} Y.~Zhou \emph{et al.}, ``Thread of thought unraveling chaotic contexts,'' arXiv:2311.08734, 2023.
+\bibitem{s2a} J.~Weston and S.~Sukhbaatar, ``System 2 attention (is something you might need too),'' arXiv:2311.11829,
+2023.
+\bibitem{robust} O.~Yoran, T.~Wolfson, O.~Ram, and J.~Berant, ``Making retrieval-augmented language models robust to
+irrelevant context,'' arXiv:2310.01558, 2023.
+\bibitem{recite} Z.~Sun, X.~Wang, Y.~Tay, Y.~Yang, and D.~Zhou, ``Recitation-augmented language models,'' in \emph{Proc.
+ICLR}, 2023.
+\bibitem{chainofnote} W.~Yu, H.~Zhang, X.~Pan, K.~Ma, H.~Wang, and D.~Yu, ``Chain-of-Note: Enhancing robustness in
+retrieval-augmented language models,'' in \emph{Proc. EMNLP}, 2024.
+\bibitem{cove} S.~Dhuliawala \emph{et al.}, ``Chain-of-verification reduces hallucination in large language models,''
+arXiv:2309.11495, 2023.
+\bibitem{covrag} B.~He \emph{et al.}, ``Retrieving, rethinking and revising: The chain-of-verification can improve
+retrieval augmented generation,'' in \emph{Findings of EMNLP}, 2024.
+\bibitem{crag} S.-Q.~Yan, J.-C.~Gu, Y.~Zhu, and Z.-H.~Ling, ``Corrective retrieval augmented generation,''
+arXiv:2401.15884, 2024.
+\bibitem{selfrag} A.~Asai, Z.~Wu, Y.~Wang, A.~Sil, and H.~Hajishirzi, ``Self-RAG: Learning to retrieve, generate, and
+critique through self-reflection,'' arXiv:2310.11511, 2023.
+\bibitem{ragchecker} D.~Ru \emph{et al.}, ``RAGChecker: A fine-grained framework for diagnosing retrieval-augmented
+generation,'' arXiv:2408.08067, 2024.
+\bibitem{selfconsistency} X.~Wang \emph{et al.}, ``Self-consistency improves chain of thought reasoning in language
+models,'' in \emph{Proc. ICLR}, 2023.
+\bibitem{usc} X.~Chen \emph{et al.}, ``Universal self-consistency for large language model generation,''
+arXiv:2311.17311, 2023.
+\bibitem{sufficient} H.~Joren, J.~Zhang, C.-S.~Ferng, D.-C.~Juan, A.~Taly, and C.~Rashtchian, ``Sufficient context: A new
+lens on retrieval augmented generation systems,'' in \emph{Proc. ICLR}, 2025.
+\bibitem{mbr} A.~Bertsch \emph{et al.}, ``It's MBR all the way down: Modern generation techniques through the lens of
+minimum Bayes risk,'' arXiv:2310.01387, 2023.
+\bibitem{errorbars} E.~Miller, ``Adding error bars to evals: A statistical approach to language model evaluations,''
+arXiv:2411.00640, 2024.
+\bibitem{variance} L.~Madaan \emph{et al.}, ``Quantifying variance in evaluation benchmarks,'' arXiv:2406.10229, 2024.
+\bibitem{nondet} Y.~Song \emph{et al.}, ``The good, the bad, and the greedy: Evaluation of LLMs should not ignore
+non-determinism,'' in \emph{Proc. NAACL}, 2025.
+\bibitem{ladder} A.~Blum and M.~Hardt, ``The Ladder: A reliable leaderboard for machine learning competitions,'' in
+\emph{Proc. ICML}, PMLR vol.~37, pp.~1006--1014, 2015.
+\bibitem{scidqa} S.~Singh, N.~Sarkar, and A.~Cohan, ``SciDQA: A deep reading comprehension dataset over scientific
+papers,'' in \emph{Proc. EMNLP}, 2024.
+\bibitem{spiqa} S.~Pramanick, R.~Chellappa, and S.~Venugopalan, ``SPIQA: A dataset for multimodal question answering on
+scientific papers,'' in \emph{Proc. NeurIPS Datasets and Benchmarks Track}, 2024.
+\bibitem{qasa} Y.~Lee \emph{et al.}, ``QASA: Advanced question answering on scientific articles,'' in \emph{Proc. ICML},
+PMLR vol.~202, 2023.
+\bibitem{cpack} S.~Xiao, Z.~Liu, P.~Zhang, N.~Muennighoff, D.~Lian, and J.-Y.~Nie, ``C-Pack: Packed resources for general Chinese
+embeddings,'' arXiv:2309.07597, 2023.
+\bibitem{rrf} G.~V.~Cormack, C.~L.~A.~Clarke, and S.~B\"uttcher, ``Reciprocal rank fusion outperforms Condorcet and
+individual rank learning methods,'' in \emph{Proc. SIGIR}, 2009.
+\bibitem{sbert} N.~Reimers and I.~Gurevych, ``Sentence-BERT: Sentence embeddings using Siamese BERT-networks,'' in
+\emph{Proc. EMNLP}, 2019.
+\bibitem{rag} P.~Lewis \emph{et al.}, ``Retrieval-augmented generation for knowledge-intensive NLP tasks,'' in \emph{Proc.
+NeurIPS}, 2020.
+\bibitem{rm3} N.~Abdul-Jaleel \emph{et al.}, ``UMass at TREC 2004: Novelty and HARD,'' in \emph{Proc. TREC}, 2004.
+\bibitem{pld} A.~Saxena, ``Prompt lookup decoding,'' 2023. [Online]. Available:
+\url{https://github.com/apoorvumang/prompt-lookup-decoding}
+\bibitem{pymupdf} Artifex, ``PyMuPDF,'' 2025. [Online]. Available: \url{https://pymupdf.readthedocs.io}
+\end{thebibliography}
+
+\end{document}

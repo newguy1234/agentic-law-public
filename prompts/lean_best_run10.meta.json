@@ -1,0 +1,8 @@
+{"source": "Kaggle notebook985513dff0 version 10 (prompt_search.py), live log, cancelled after 4 of 8 seeds",
+ "date": "2026-10-08", "context": "v51 lean retrieval, ~3.8k tokens (CORPUS_K=12, ARXIV_K=4)",
+ "judge": "fast score judge (OLMo-3.1-32B Q4, threshold 0.7)", "fitness_metric": "domain-balanced mean judge score",
+ "results": {"simple_rag": {"fitness": 0.777, "acc": 76.7, "words": 230, "gen_s": 1083},
+             "rag_complete": {"fitness": 0.765, "acc": 66.7, "words": 518, "gen_s": 1800},
+             "lean_current": {"fitness": 0.687, "acc": 65.0, "words": 165, "gen_s": 1204},
+             "expert_knowledge": {"fitness": 0.638, "acc": 58.3, "words": 436, "gen_s": 1606}},
+ "per_type_simple_rag": {"comparative": 0.97, "factual": 0.859, "procedural": 0.786, "causal": 0.756, "predictive": 0.512}}

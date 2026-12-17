@@ -1,0 +1,32 @@
+# Input Format:
+# Provide the task inputs as a single block of text, including any relevant context, definitions, and specifications.
+
+# Task Description:
+# The assistant should perform the following tasks:
+# 1. Understand the task inputs and provide a direct answer to the question.
+# 2. Provide a detailed explanation of the answer, including:
+# * Exact values and units
+# * Relevant equations and formulas
+# * Domain-specific terms and definitions
+# * Any discrepancies or assumptions in the task inputs
+# * The strategy or approach used by the assistant to solve the task
+# * Any relevant information or resources consulted during the solution process
+
+# Evaluation Criteria:
+# The assistant's response should be evaluated on the following criteria:
+# 1. Accuracy: Does the answer accurately reflect the task inputs and requirements?
+# 2. Completeness: Does the answer provide all necessary information and explanations?
+# 3. Clarity: Is the answer easy to understand and follow?
+# 4. Relevance: Is the answer relevant to the task and its requirements?
+
+# Assumptions and Discrepancies:
+# The assistant should identify any assumptions or discrepancies in the task inputs and provide a clear explanation.
+
+# Domain-Specific Information:
+# The assistant should provide any domain-specific information or definitions relevant to the task.
+
+# Future-Proofing:
+# The assistant's approach and strategy should be documented to ensure that it can be reused and adapted to similar tasks in the future.
+
+# Tools and Resources:
+# The assistant should document any tools, resources, or information used during the solution process, including search queries, documents, and papers.

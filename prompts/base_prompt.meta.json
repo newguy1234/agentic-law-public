@@ -1,0 +1,8 @@
+{
+  "source": "GEPA Kaggle run v3 (iteration 1, writer llama3.2:3b), task model olmo-3.1:32b-instruct",
+  "lexical_val": {"seed": 0.4724, "this": 0.5163},
+  "judge_rescore_20q": {"judge_model": "olmo-3.1:32b-instruct", "previous_base": 0.5729, "this": 0.6367,
+                        "val8_previous_base": 0.4834, "val8_this": 0.5721},
+  "previous_base_saved_as": "prompts/base_prompt_before_judge.txt",
+  "adopted": "2026-10-08"
+}
