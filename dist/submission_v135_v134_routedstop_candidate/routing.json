@@ -1,0 +1,736 @@
+{
+  "classifier": [
+    [
+      "comparative",
+      "\\b(compare|compared|comparing|comparison|differ|difference|differences|versus|vs\\.?|contrast|rather than|whereas)\\b"
+    ],
+    [
+      "procedural",
+      "\\b(calculate|compute|estimate|how many|how much|what would be the|round(ed|ing)?|derive|formula|equation|ratio|rate of|volume|decay constant|define it mathematically)\\b"
+    ],
+    [
+      "causal",
+      "\\b(why|how (do|does|did|is|are|can)|reason|cause[sd]?|purpose|role of|explain|mechanism|lead to|result in)\\b"
+    ],
+    [
+      "predictive",
+      "\\b(if|would|predict|expected|what happens|appropriate|suppose|in the case|could)\\b"
+    ]
+  ],
+  "best": {
+    "causal": {
+      "strategy": [
+        "CONTEXT(4)",
+        "DEEP_SEARCH",
+        "GREP"
+      ],
+      "n": 22,
+      "passage_hit": 0.636,
+      "doc_hit": 1.0
+    },
+    "comparative": {
+      "strategy": [
+        "CONTEXT(4)",
+        "DEEP_SEARCH",
+        "GREP_ALL"
+      ],
+      "n": 20,
+      "passage_hit": 0.6,
+      "doc_hit": 0.95
+    },
+    "factual": {
+      "strategy": [
+        "CONTEXT(4)",
+        "DEEP_SEARCH",
+        "GREP_ALL"
+      ],
+      "n": 102,
+      "passage_hit": 0.422,
+      "doc_hit": 0.971
+    },
+    "false-premise": {
+      "strategy": [
+        "CONTEXT(4)",
+        "DEEP_SEARCH",
+        "GREP"
+      ],
+      "n": 7,
+      "passage_hit": 0.571,
+      "doc_hit": 1.0
+    },
+    "predictive": {
+      "strategy": [
+        "CONTEXT(4)",
+        "DEEP_SEARCH"
+      ],
+      "n": 11,
+      "passage_hit": 0.636,
+      "doc_hit": 0.818
+    },
+    "procedural": {
+      "strategy": [
+        "CONTEXT(4)",
+        "DEEP_SEARCH"
+      ],
+      "n": 11,
+      "passage_hit": 0.727,
+      "doc_hit": 1.0
+    },
+    "ALL": {
+      "strategy": [
+        "CONTEXT(4)",
+        "DEEP_SEARCH",
+        "GREP_ALL"
+      ],
+      "n": 173,
+      "passage_hit": 0.497,
+      "doc_hit": 0.965
+    }
+  },
+  "results": {
+    "causal": {
+      "CONTEXT(4)": [
+        0.5,
+        0.909,
+        4.0
+      ],
+      "SEARCH": [
+        0.409,
+        0.864,
+        3.0
+      ],
+      "SEARCH-noexpand": [
+        0.5,
+        0.909,
+        3.0
+      ],
+      "DEEP_SEARCH": [
+        0.409,
+        0.955,
+        4.0
+      ],
+      "GREP": [
+        0.455,
+        0.909,
+        4.682
+      ],
+      "GREP_ALL": [
+        0.409,
+        0.727,
+        4.318
+      ],
+      "SEARCH_TAG": [
+        0.364,
+        0.455,
+        3.0
+      ],
+      "CONTEXT(4) + DEEP_SEARCH": [
+        0.591,
+        0.955,
+        6.091
+      ],
+      "CONTEXT(4) + SEARCH": [
+        0.5,
+        0.909,
+        4.591
+      ],
+      "CONTEXT(4) + GREP": [
+        0.591,
+        1.0,
+        7.182
+      ],
+      "CONTEXT(4) + GREP_ALL": [
+        0.545,
+        0.955,
+        6.818
+      ],
+      "CONTEXT(4) + SEARCH_TAG": [
+        0.5,
+        0.909,
+        5.182
+      ],
+      "CONTEXT(4) + DEEP_SEARCH + SEARCH": [
+        0.591,
+        0.955,
+        6.455
+      ],
+      "CONTEXT(4) + DEEP_SEARCH + GREP": [
+        0.636,
+        1.0,
+        8.909
+      ],
+      "CONTEXT(4) + DEEP_SEARCH + GREP_ALL": [
+        0.591,
+        1.0,
+        8.545
+      ],
+      "CONTEXT(4) + SEARCH + GREP": [
+        0.591,
+        1.0,
+        7.727
+      ],
+      "CONTEXT(4) + SEARCH + GREP_ALL": [
+        0.545,
+        0.955,
+        7.364
+      ],
+      "CONTEXT(4) + GREP + GREP_ALL": [
+        0.591,
+        1.0,
+        9.045
+      ]
+    },
+    "comparative": {
+      "CONTEXT(4)": [
+        0.35,
+        0.95,
+        4.0
+      ],
+      "SEARCH": [
+        0.25,
+        0.9,
+        3.0
+      ],
+      "SEARCH-noexpand": [
+        0.35,
+        0.95,
+        3.0
+      ],
+      "DEEP_SEARCH": [
+        0.5,
+        0.95,
+        4.0
+      ],
+      "GREP": [
+        0.4,
+        0.85,
+        4.6
+      ],
+      "GREP_ALL": [
+        0.45,
+        0.75,
+        4.25
+      ],
+      "SEARCH_TAG": [
+        0.2,
+        0.3,
+        3.0
+      ],
+      "CONTEXT(4) + DEEP_SEARCH": [
+        0.5,
+        0.95,
+        6.2
+      ],
+      "CONTEXT(4) + SEARCH": [
+        0.35,
+        0.95,
+        4.8
+      ],
+      "CONTEXT(4) + GREP": [
+        0.5,
+        0.95,
+        7.2
+      ],
+      "CONTEXT(4) + GREP_ALL": [
+        0.55,
+        0.95,
+        6.75
+      ],
+      "CONTEXT(4) + SEARCH_TAG": [
+        0.35,
+        0.95,
+        5.6
+      ],
+      "CONTEXT(4) + DEEP_SEARCH + SEARCH": [
+        0.5,
+        0.95,
+        6.9
+      ],
+      "CONTEXT(4) + DEEP_SEARCH + GREP": [
+        0.6,
+        0.95,
+        8.7
+      ],
+      "CONTEXT(4) + DEEP_SEARCH + GREP_ALL": [
+        0.6,
+        0.95,
+        8.1
+      ],
+      "CONTEXT(4) + SEARCH + GREP": [
+        0.5,
+        0.95,
+        7.9
+      ],
+      "CONTEXT(4) + SEARCH + GREP_ALL": [
+        0.55,
+        0.95,
+        7.55
+      ],
+      "CONTEXT(4) + GREP + GREP_ALL": [
+        0.6,
+        0.95,
+        9.25
+      ]
+    },
+    "factual": {
+      "CONTEXT(4)": [
+        0.206,
+        0.931,
+        4.0
+      ],
+      "SEARCH": [
+        0.206,
+        0.912,
+        2.99
+      ],
+      "SEARCH-noexpand": [
+        0.206,
+        0.931,
+        2.98
+      ],
+      "DEEP_SEARCH": [
+        0.275,
+        0.961,
+        4.0
+      ],
+      "GREP": [
+        0.225,
+        0.814,
+        4.706
+      ],
+      "GREP_ALL": [
+        0.255,
+        0.637,
+        4.51
+      ],
+      "SEARCH_TAG": [
+        0.039,
+        0.049,
+        2.99
+      ],
+      "CONTEXT(4) + DEEP_SEARCH": [
+        0.324,
+        0.971,
+        6.373
+      ],
+      "CONTEXT(4) + SEARCH": [
+        0.216,
+        0.931,
+        4.343
+      ],
+      "CONTEXT(4) + GREP": [
+        0.304,
+        0.951,
+        7.431
+      ],
+      "CONTEXT(4) + GREP_ALL": [
+        0.363,
+        0.941,
+        7.235
+      ],
+      "CONTEXT(4) + SEARCH_TAG": [
+        0.206,
+        0.931,
+        5.863
+      ],
+      "CONTEXT(4) + DEEP_SEARCH + SEARCH": [
+        0.324,
+        0.971,
+        6.657
+      ],
+      "CONTEXT(4) + DEEP_SEARCH + GREP": [
+        0.382,
+        0.98,
+        9.147
+      ],
+      "CONTEXT(4) + DEEP_SEARCH + GREP_ALL": [
+        0.422,
+        0.971,
+        9.02
+      ],
+      "CONTEXT(4) + SEARCH + GREP": [
+        0.304,
+        0.951,
+        7.735
+      ],
+      "CONTEXT(4) + SEARCH + GREP_ALL": [
+        0.373,
+        0.941,
+        7.529
+      ],
+      "CONTEXT(4) + GREP + GREP_ALL": [
+        0.412,
+        0.951,
+        9.608
+      ]
+    },
+    "false-premise": {
+      "CONTEXT(4)": [
+        0.286,
+        1.0,
+        4.0
+      ],
+      "SEARCH": [
+        0.286,
+        0.714,
+        3.0
+      ],
+      "SEARCH-noexpand": [
+        0.286,
+        0.857,
+        3.0
+      ],
+      "DEEP_SEARCH": [
+        0.143,
+        0.857,
+        4.0
+      ],
+      "GREP": [
+        0.286,
+        0.571,
+        4.429
+      ],
+      "GREP_ALL": [
+        0.286,
+        0.429,
+        3.571
+      ],
+      "SEARCH_TAG": [
+        0.286,
+        0.714,
+        3.0
+      ],
+      "CONTEXT(4) + DEEP_SEARCH": [
+        0.429,
+        1.0,
+        6.857
+      ],
+      "CONTEXT(4) + SEARCH": [
+        0.286,
+        1.0,
+        5.0
+      ],
+      "CONTEXT(4) + GREP": [
+        0.429,
+        1.0,
+        8.0
+      ],
+      "CONTEXT(4) + GREP_ALL": [
+        0.286,
+        1.0,
+        6.571
+      ],
+      "CONTEXT(4) + SEARCH_TAG": [
+        0.286,
+        1.0,
+        4.714
+      ],
+      "CONTEXT(4) + DEEP_SEARCH + SEARCH": [
+        0.429,
+        1.0,
+        7.714
+      ],
+      "CONTEXT(4) + DEEP_SEARCH + GREP": [
+        0.571,
+        1.0,
+        10.143
+      ],
+      "CONTEXT(4) + DEEP_SEARCH + GREP_ALL": [
+        0.429,
+        1.0,
+        9.143
+      ],
+      "CONTEXT(4) + SEARCH + GREP": [
+        0.429,
+        1.0,
+        9.0
+      ],
+      "CONTEXT(4) + SEARCH + GREP_ALL": [
+        0.286,
+        1.0,
+        7.571
+      ],
+      "CONTEXT(4) + GREP + GREP_ALL": [
+        0.429,
+        1.0,
+        10.429
+      ]
+    },
+    "predictive": {
+      "CONTEXT(4)": [
+        0.455,
+        0.818,
+        4.0
+      ],
+      "SEARCH": [
+        0.364,
+        0.818,
+        3.0
+      ],
+      "SEARCH-noexpand": [
+        0.455,
+        0.818,
+        3.0
+      ],
+      "DEEP_SEARCH": [
+        0.455,
+        0.818,
+        4.0
+      ],
+      "GREP": [
+        0.545,
+        0.727,
+        4.727
+      ],
+      "GREP_ALL": [
+        0.364,
+        0.727,
+        5.0
+      ],
+      "SEARCH_TAG": [
+        0.182,
+        0.455,
+        3.0
+      ],
+      "CONTEXT(4) + DEEP_SEARCH": [
+        0.636,
+        0.818,
+        6.182
+      ],
+      "CONTEXT(4) + SEARCH": [
+        0.455,
+        0.818,
+        4.818
+      ],
+      "CONTEXT(4) + GREP": [
+        0.545,
+        0.818,
+        7.545
+      ],
+      "CONTEXT(4) + GREP_ALL": [
+        0.455,
+        0.818,
+        7.636
+      ],
+      "CONTEXT(4) + SEARCH_TAG": [
+        0.455,
+        0.818,
+        4.727
+      ],
+      "CONTEXT(4) + DEEP_SEARCH + SEARCH": [
+        0.636,
+        0.818,
+        7.0
+      ],
+      "CONTEXT(4) + DEEP_SEARCH + GREP": [
+        0.636,
+        0.818,
+        9.273
+      ],
+      "CONTEXT(4) + DEEP_SEARCH + GREP_ALL": [
+        0.636,
+        0.818,
+        9.545
+      ],
+      "CONTEXT(4) + SEARCH + GREP": [
+        0.545,
+        0.818,
+        8.364
+      ],
+      "CONTEXT(4) + SEARCH + GREP_ALL": [
+        0.455,
+        0.818,
+        8.364
+      ],
+      "CONTEXT(4) + GREP + GREP_ALL": [
+        0.545,
+        0.818,
+        10.727
+      ]
+    },
+    "procedural": {
+      "CONTEXT(4)": [
+        0.545,
+        1.0,
+        4.0
+      ],
+      "SEARCH": [
+        0.455,
+        1.0,
+        3.0
+      ],
+      "SEARCH-noexpand": [
+        0.545,
+        1.0,
+        3.0
+      ],
+      "DEEP_SEARCH": [
+        0.545,
+        1.0,
+        4.0
+      ],
+      "GREP": [
+        0.364,
+        0.909,
+        5.0
+      ],
+      "GREP_ALL": [
+        0.364,
+        0.818,
+        4.091
+      ],
+      "SEARCH_TAG": [
+        0.091,
+        0.273,
+        3.0
+      ],
+      "CONTEXT(4) + DEEP_SEARCH": [
+        0.727,
+        1.0,
+        6.273
+      ],
+      "CONTEXT(4) + SEARCH": [
+        0.545,
+        1.0,
+        4.364
+      ],
+      "CONTEXT(4) + GREP": [
+        0.636,
+        1.0,
+        7.636
+      ],
+      "CONTEXT(4) + GREP_ALL": [
+        0.545,
+        1.0,
+        6.636
+      ],
+      "CONTEXT(4) + SEARCH_TAG": [
+        0.545,
+        1.0,
+        5.636
+      ],
+      "CONTEXT(4) + DEEP_SEARCH + SEARCH": [
+        0.727,
+        1.0,
+        6.636
+      ],
+      "CONTEXT(4) + DEEP_SEARCH + GREP": [
+        0.727,
+        1.0,
+        9.091
+      ],
+      "CONTEXT(4) + DEEP_SEARCH + GREP_ALL": [
+        0.727,
+        1.0,
+        8.0
+      ],
+      "CONTEXT(4) + SEARCH + GREP": [
+        0.636,
+        1.0,
+        8.0
+      ],
+      "CONTEXT(4) + SEARCH + GREP_ALL": [
+        0.545,
+        1.0,
+        6.909
+      ],
+      "CONTEXT(4) + GREP + GREP_ALL": [
+        0.636,
+        1.0,
+        9.364
+      ]
+    },
+    "ALL": {
+      "CONTEXT(4)": [
+        0.301,
+        0.931,
+        4.0
+      ],
+      "SEARCH": [
+        0.266,
+        0.896,
+        2.994
+      ],
+      "SEARCH-noexpand": [
+        0.301,
+        0.925,
+        2.988
+      ],
+      "DEEP_SEARCH": [
+        0.341,
+        0.948,
+        4.0
+      ],
+      "GREP": [
+        0.306,
+        0.821,
+        4.699
+      ],
+      "GREP_ALL": [
+        0.312,
+        0.671,
+        4.422
+      ],
+      "SEARCH_TAG": [
+        0.121,
+        0.197,
+        2.994
+      ],
+      "CONTEXT(4) + DEEP_SEARCH": [
+        0.428,
+        0.96,
+        6.318
+      ],
+      "CONTEXT(4) + SEARCH": [
+        0.306,
+        0.931,
+        4.486
+      ],
+      "CONTEXT(4) + GREP": [
+        0.405,
+        0.954,
+        7.416
+      ],
+      "CONTEXT(4) + GREP_ALL": [
+        0.422,
+        0.942,
+        7.087
+      ],
+      "CONTEXT(4) + SEARCH_TAG": [
+        0.301,
+        0.931,
+        5.613
+      ],
+      "CONTEXT(4) + DEEP_SEARCH + SEARCH": [
+        0.428,
+        0.96,
+        6.723
+      ],
+      "CONTEXT(4) + DEEP_SEARCH + GREP": [
+        0.486,
+        0.971,
+        9.11
+      ],
+      "CONTEXT(4) + DEEP_SEARCH + GREP_ALL": [
+        0.497,
+        0.965,
+        8.827
+      ],
+      "CONTEXT(4) + SEARCH + GREP": [
+        0.405,
+        0.954,
+        7.861
+      ],
+      "CONTEXT(4) + SEARCH + GREP_ALL": [
+        0.428,
+        0.942,
+        7.526
+      ],
+      "CONTEXT(4) + GREP + GREP_ALL": [
+        0.48,
+        0.954,
+        9.584
+      ]
+    }
+  }
+}

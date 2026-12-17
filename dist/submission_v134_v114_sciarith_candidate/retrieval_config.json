@@ -1,0 +1,12 @@
+{
+  "rerank_preretrieval": true,
+  "rerank_deep_search": true,
+  "heldout_mrr": {
+    "dense": 0.2524,
+    "hybrid (current)": 0.346,
+    "hybrid+grep": 0.3272,
+    "hybrid+rerank": 0.383,
+    "RL policy": 0.3556,
+    "RL+rerank": 0.3561
+  }
+}
